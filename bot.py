@@ -52,15 +52,21 @@ FILE_FILTER = (
 
 # ── Chhote helpers ─────────────────────────────────────────────────────
 def _urls(info: MediaInfo) -> dict:
-    """Ek file ke saare links banao (HMAC hash protected)."""
+    """Ek file ke saare links banao (HMAC hash protected).
+
+    Sandbox preview gateway deep paths (/watch/...) reliably route nahi
+    karta — isliye links query-param form me hain (/?v=..., /?s=...).
+    Ye Render jaise hosts par bhi bilkul waise hi chalte hain.
+    """
     h = make_hash(info.chat_id, info.message_id)
     base = config.BASE_URL
+    token = f"{info.chat_id}.{info.message_id}.{h}"
     name = urllib.parse.quote(info.file_name, safe="")
-    stream = f"{base}/stream/{info.chat_id}/{info.message_id}/{h}/{name}"
+    stream = f"{base}/?s={token}&n={name}"
     return {
-        "watch": f"{base}/watch/{info.chat_id}/{info.message_id}/{h}",
+        "watch": f"{base}/?v={token}",
         "stream": stream,
-        "dl": f"{base}/dl/{info.chat_id}/{info.message_id}/{h}/{name}",
+        "dl": f"{base}/?s={token}&n={name}&dl=1",
         "vlc": "vlc://" + stream,
     }
 
@@ -298,12 +304,73 @@ def render_error_page(title: str, msg: str, bot_username: str) -> str:
 
 
 # ── Web handlers ───────────────────────────────────────────────────────
-async def handle_index(request: web.Request) -> web.Response:
+async def handle_index(request: web.Request) -> web.StreamResponse:
+    """Landing page + saare query-param routes.
+
+    Sandbox preview gateway sirf "/" route karta hai (deep paths 400 dete
+    hain), isliye watch/stream sab kuch query params se hote hain:
+      /?v=<chat>.<msg>.<hash>           → watch page
+      /?s=<chat>.<msg>.<hash>&n=<naam>  → stream (player/VLC)
+      /?s=...&dl=1                      → download
+    """
     sync_base_url(request)
+    if request.query.get("v") or request.query.get("s"):
+        return await _serve_query(request)
     return web.Response(
         text=render_index_page(request.app["bot_username"]),
         content_type="text/html",
     )
+
+
+def _parse_token(raw: str):
+    """'-100123.42.abcdef0123456789' → (chat_id, msg_id, hash) | None."""
+    parts = (raw or "").split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        return int(parts[0]), int(parts[1]), parts[2]
+    except ValueError:
+        return None
+
+
+async def _load_query_info(request: web.Request):
+    """Query token verify karo + file info lao. (err, info) tuple return karta hai."""
+    tok = _parse_token(request.query.get("v") or request.query.get("s") or "")
+    if not tok:
+        return json_error(400, "Bad link format"), None
+    chat_id, msg_id, h = tok
+    if not verify_hash(chat_id, msg_id, h):
+        return json_error(403, "Invalid link token"), None
+    try:
+        info = await streamer.get_media_info(request.app["client"], chat_id, msg_id)
+    except ValueError as e:
+        return json_error(404, str(e)), None
+    return None, info
+
+
+async def _serve_query(request: web.Request) -> web.StreamResponse:
+    """?v= → watch page, ?s= → stream/download."""
+    if request.query.get("v"):
+        err, info = await _load_query_info(request)
+        if err:
+            return web.Response(
+                text=render_error_page(
+                    "Link Error", "Link galat hai ya file delete ho gayi.",
+                    request.app["bot_username"],
+                ),
+                status=err.status,
+                content_type="text/html",
+            )
+        urls = _urls(info)
+        return web.Response(
+            text=render_watch_page(info, urls, request.app["bot_username"]),
+            content_type="text/html",
+        )
+
+    err, info = await _load_query_info(request)
+    if err:
+        return err
+    return await _serve_media(request, info, request.query.get("dl") == "1")
 
 
 async def handle_health(request: web.Request) -> web.Response:
@@ -346,14 +413,9 @@ async def handle_watch(request: web.Request) -> web.Response:
     )
 
 
-async def handle_stream(request: web.Request) -> web.StreamResponse:
-    sync_base_url(request)
-    err, info = await _load_info(request)
-    if err:
-        return err
-
+async def _serve_media(request: web.Request, info: MediaInfo, as_attachment: bool) -> web.StreamResponse:
+    """File ko HTTP response me stream karo (Range/seek support ke saath)."""
     size = info.file_size
-    as_attachment = request.path.startswith("/dl/") or request.query.get("dl") == "1"
 
     rng = parse_range(request.headers.get("Range"), size)
     if rng == "invalid":
@@ -391,6 +453,17 @@ async def handle_stream(request: web.Request) -> web.StreamResponse:
     except Exception:
         log.exception("Stream ke beech error (file: %s)", info.file_name)
     return resp
+
+
+async def handle_stream(request: web.Request) -> web.StreamResponse:
+    """Purana path-style route (/stream/..., /dl/...) — Render jaise hosts ke liye."""
+    sync_base_url(request)
+    err, info = await _load_info(request)
+    if err:
+        return err
+    return await _serve_media(
+        request, info, request.path.startswith("/dl/") or request.query.get("dl") == "1"
+    )
 
 
 def create_app(client=None, bot_username: str = "this_bot") -> web.Application:
