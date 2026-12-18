@@ -24,6 +24,7 @@ from pyrogram.handlers import MessageHandler
 from pyrogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    LinkPreviewOptions,
     Message,
 )
 
@@ -32,6 +33,10 @@ import streamer
 from streamer import MediaInfo, human_size, make_hash, verify_hash
 
 log = logging.getLogger("bot")
+
+# Pyrogram 2.2+: link preview disable karne ka naya tarika
+# (purana `disable_web_page_preview=True` kwarg hata diya gaya hai — TypeError deta tha)
+NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 
 # ── Access control ─────────────────────────────────────────────────────
 AUTH_FILTER = filters.user(list(config.AUTH_USERS)) if config.AUTH_USERS else filters.all
@@ -123,7 +128,7 @@ async def start_handler(client: Client, message: Message):
         f"• Koi bhi file bhejo (video, audio, document — 2 GB tak)\n"
         f"• Turant links milenge: watch page, fast download aur VLC link\n\n"
         f"🆔 Aapki ID: `{uid}`\n{auth_line}",
-        disable_web_page_preview=True,
+        link_preview_options=NO_PREVIEW,
     )
 
 
@@ -136,7 +141,7 @@ async def help_handler(client: Client, message: Message):
         "process hoti hain, par link jo bhi rakhega wo use kar sakta hai\n"
         "• Browser: link khulo, player me seek bhi kar sakte ho\n"
         "• VLC: link copy karo → Media → Open Network Stream → paste → Play",
-        disable_web_page_preview=True,
+        link_preview_options=NO_PREVIEW,
     )
 
 
@@ -172,7 +177,7 @@ async def file_handler(client: Client, message: Message):
                 ]
             ]
         )
-        await message.reply_text(text, reply_markup=kb, disable_web_page_preview=True)
+        await message.reply_text(text, reply_markup=kb, link_preview_options=NO_PREVIEW)
     except Exception:
         log.exception("File process karne me error")
         await message.reply_text(
