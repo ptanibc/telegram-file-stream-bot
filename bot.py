@@ -102,20 +102,25 @@ def json_error(status: int, message: str) -> web.Response:
 
 
 def sync_base_url(request: web.Request) -> None:
-    """Public gateway ke Host header se BASE_URL auto-correct karo.
+    """Proxy/gateway ke forwarded headers se BASE_URL auto-correct karo.
 
-    Sandbox/preview hosting me public URL pehle se pata nahi hota. Jab pehli
-    baar external request aati hai (gateway Host header bhejta hai), BASE_URL
-    wahi ho jata hai — iske baad ke saare links public URL se banenge.
+    ZCode Sites / preview jaise reverse proxies ke peeche Host header
+    internal hota hai — asli public host X-Forwarded-Host me aata hai aur
+    scheme X-Forwarded-Proto me. Pehli external request par BASE_URL wahi
+    ho jata hai — iske baad ke saare links public URL se banenge.
     """
-    host = (request.headers.get("Host") or "").strip().lower()
+    host = (
+        request.headers.get("X-Forwarded-Host")
+        or request.headers.get("Host")
+        or ""
+    ).strip().lower()
     if not host or host.split(":")[0] in ("127.0.0.1", "localhost", "0.0.0.0"):
         return
     scheme = (request.headers.get("X-Forwarded-Proto") or "https").strip()
     url = f"{scheme}://{host}"
     if url != config.BASE_URL:
         config.BASE_URL = url
-        log.info("BASE_URL auto-update: %s (gateway Host header se)", url)
+        log.info("BASE_URL auto-update: %s (forwarded headers se)", url)
 
 
 # ── Telegram handlers ──────────────────────────────────────────────────
