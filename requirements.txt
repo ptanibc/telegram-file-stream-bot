@@ -1,0 +1,6 @@
+# kurigram = maintained pyrogram fork (same `pyrogram` module import hota hai)
+# Naya TL layer: bade channel IDs, CDN handling, Client.stream_media support
+kurigram==2.2.28
+tgcrypto==1.2.5
+aiohttp==3.9.5
+python-dotenv==1.0.1
