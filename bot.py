@@ -90,6 +90,23 @@ def json_error(status: int, message: str) -> web.Response:
     return web.json_response({"ok": False, "error": message}, status=status)
 
 
+def sync_base_url(request: web.Request) -> None:
+    """Public gateway ke Host header se BASE_URL auto-correct karo.
+
+    Sandbox/preview hosting me public URL pehle se pata nahi hota. Jab pehli
+    baar external request aati hai (gateway Host header bhejta hai), BASE_URL
+    wahi ho jata hai — iske baad ke saare links public URL se banenge.
+    """
+    host = (request.headers.get("Host") or "").strip().lower()
+    if not host or host.split(":")[0] in ("127.0.0.1", "localhost", "0.0.0.0"):
+        return
+    scheme = (request.headers.get("X-Forwarded-Proto") or "https").strip()
+    url = f"{scheme}://{host}"
+    if url != config.BASE_URL:
+        config.BASE_URL = url
+        log.info("BASE_URL auto-update: %s (gateway Host header se)", url)
+
+
 # ── Telegram handlers ──────────────────────────────────────────────────
 async def start_handler(client: Client, message: Message):
     uid = message.from_user.id if message.from_user else "?"
@@ -142,6 +159,11 @@ async def file_handler(client: Client, message: Message):
             f"📺 **VLC ke liye** ye link copy karo:\n"
             f"`{urls['stream']}`"
         )
+        if config.BASE_URL.startswith(("http://localhost", "http://127.0.0.")):
+            text += (
+                "\n\n⚠️ **Ek baar web page kholo** (preview panel), phir agla file "
+                "bhejo — links public URL se ban jayenge."
+            )
         kb = InlineKeyboardMarkup(
             [
                 [
@@ -272,6 +294,7 @@ def render_error_page(title: str, msg: str, bot_username: str) -> str:
 
 # ── Web handlers ───────────────────────────────────────────────────────
 async def handle_index(request: web.Request) -> web.Response:
+    sync_base_url(request)
     return web.Response(
         text=render_index_page(request.app["bot_username"]),
         content_type="text/html",
@@ -279,6 +302,7 @@ async def handle_index(request: web.Request) -> web.Response:
 
 
 async def handle_health(request: web.Request) -> web.Response:
+    sync_base_url(request)
     return web.json_response({"ok": True, "status": "alive"})
 
 
@@ -301,6 +325,7 @@ async def _load_info(request: web.Request):
 
 
 async def handle_watch(request: web.Request) -> web.Response:
+    sync_base_url(request)
     err, info = await _load_info(request)
     if err:
         msg = "Link galat hai ya file delete ho gayi."
@@ -317,6 +342,7 @@ async def handle_watch(request: web.Request) -> web.Response:
 
 
 async def handle_stream(request: web.Request) -> web.StreamResponse:
+    sync_base_url(request)
     err, info = await _load_info(request)
     if err:
         return err
