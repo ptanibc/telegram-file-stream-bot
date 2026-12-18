@@ -42,12 +42,6 @@ SECRET_KEY: str = os.getenv("SECRET_KEY", "").strip()
 # Render par: https://<service-name>.onrender.com  (aakhri / ke bina)
 BASE_URL: str = os.getenv("BASE_URL", "").strip().rstrip("/")
 
-# ── Optional: log channel ──────────────────────────────────────────────
-# Set kiya to har file pehle is channel me forward hogi aur links us
-# message se banenge (links user ki chat delete hone ke baad bhi chalenge).
-# Channel ID (jaise -100xxxxxxxxxx) ya @username dono chalega.
-BIN_CHANNEL: str = os.getenv("BIN_CHANNEL", "").strip()
-
 # ── Server ─────────────────────────────────────────────────────────────
 PORT: int = int(os.getenv("PORT", "10000") or 10000)
 

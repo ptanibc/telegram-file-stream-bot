@@ -112,7 +112,6 @@ Jo string aaye wo copy kar lo. (Koi bhi random 32+ character string chalega.)
 | `AUTH_USERS` | Step 3 ki IDs | `5123456789` |
 | `SECRET_KEY` | Step 4 ki string | `c81ad3f9...` |
 | `BASE_URL` | **Pehle service ka naam set karo**, phir `https://<usi-naam>.onrender.com` | `https://tg-file-stream-bot.onrender.com` |
-| `BIN_CHANNEL` | *Optional* — log channel ki ID ya @username | `-1001234567890` |
 | `PYTHON_VERSION` | `3.10.14` | (tgcrypto ke ready wheels ke liye) |
 
 4. **Create Web Service** → deploy logs me `Bot ready ✅` dikhega.
@@ -152,7 +151,6 @@ Jo string aaye wo copy kar lo. (Koi bhi random 32+ character string chalega.)
 - **Prefetch pipeline**: ek chunk browser ko ja raha hota hai, agla already Telegram se aa raha hota hai — isliye speed tight rehti hai.
 - **TgCrypto** (C library) MTProto encryption 10-100x fast karta hai — `requirements.txt` me hai.
 - Har link me **HMAC hash** hota hai (`SECRET_KEY` se) — bina key ke koi link guess nahi kar sakta.
-- **BIN_CHANNEL** (optional) set karoge to har file pehle us channel me forward hogi aur links wahan se banenge — fayda: agar user apni chat ki message delete kar de, links **phir bhi chalte rahenge**.
 
 ## ❓ FAQ
 

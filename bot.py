@@ -131,24 +131,7 @@ async def id_handler(client: Client, message: Message):
 async def file_handler(client: Client, message: Message):
     """File aane par link banao aur buttons ke saath reply karo."""
     try:
-        src_msg = message
-
-        # Optional: pehle BIN_CHANNEL me forward karo (links wahan se banenge)
-        if config.BIN_CHANNEL:
-            try:
-                src_msg = await client.forward_messages(
-                    config.BIN_CHANNEL, message.chat.id, message.id
-                )
-            except Exception as e:
-                # Channel na mile (bot admin nahi / ID galat) — user chat se hi
-                # links banao, bot ka kaam rukna nahi chahiye.
-                log.warning(
-                    "BIN_CHANNEL (%s) forward fail: %s — original chat se link bana rahe hain",
-                    config.BIN_CHANNEL, e,
-                )
-                src_msg = message
-
-        info = MediaInfo.from_message(src_msg)
+        info = MediaInfo.from_message(message)
         urls = _urls(info)
 
         text = (
